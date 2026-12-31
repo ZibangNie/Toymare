@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 
@@ -27,6 +28,8 @@ public class Bullet : MonoBehaviourPun
     private RaycastHit lastHit;
     private AudioSource bulletAudio;
     private float      timer;
+    private bool networkShot;
+    private HashSet<int> hitPlayers;
 
     void Awake()
     {
@@ -35,6 +38,20 @@ public class Bullet : MonoBehaviourPun
 
     void Start()
     {
+        networkShot = PhotonNetwork.InRoom && photonView != null;
+        if (networkShot)
+        {
+            var data = photonView.InstantiationData;
+            if (data != null && data.Length == 7)
+            {
+                damage = (int)data[0];
+                bounce = (bool)data[1];
+                piercing = (bool)data[2];
+                bulletColor = new Color((float)data[3], (float)data[4], (float)data[5], (float)data[6]);
+            }
+            if (photonView.IsMine) hitPlayers = new HashSet<int>();
+        }
+
         newPos = transform.position;
         oldPos = newPos;
 
@@ -134,27 +151,19 @@ public class Bullet : MonoBehaviourPun
         if (ph != null)
         {
             if (!ph.IsAlive()) return;
+            var pv = ph.GetComponent<PhotonView>();
+            if (networkShot && (pv == null || pv.Owner == null || pv.Owner == photonView.Owner))
+                return;
 
             ImpactParticles.transform.position = hit.point;
             ImpactParticles.transform.rotation = rotation;
             ImpactParticles.Play();
 
-            var pv = hit.collider.GetComponent<PhotonView>();
-            if (pv != null && PhotonNetwork.IsConnectedAndReady)
-                pv.RPC("TakeDamage", pv.Owner, damage);
-            else
+            // Only the shooter's copy requests damage, once per target even for piercing shots.
+            if (!networkShot)
                 ph.TakeDamage(damage);
-
-            // —— 新增：仅由本地拥有此子弹的实例上报得分
-            if (photonView != null && photonView.IsMine)
-            {
-                int shooter = photonView.OwnerActorNr;
-                NetScoreManager.Instance.photonView
-                    .RPC("RPC_AddScore",
-                         RpcTarget.MasterClient,
-                         shooter,
-                         damage);
-            }
+            else if (photonView.IsMine && hitPlayers != null && hitPlayers.Add(pv.ViewID))
+                pv.RPC(nameof(PlayerHealth.ReceiveProjectileHit), pv.Owner, damage);
 
             if (!piercing)
             {
@@ -179,17 +188,6 @@ public class Bullet : MonoBehaviourPun
             var enemyHealth = hit.collider.GetComponent<EnemyHealth>();
             if (enemyHealth != null)
                 enemyHealth.TakeDamage(damage, hit.point);
-
-            // —— 同样上报给得分系统（如果你希望击中敌人也计分）
-            if (photonView != null && photonView.IsMine)
-            {
-                int shooter = photonView.OwnerActorNr;
-                NetScoreManager.Instance.photonView
-                    .RPC("RPC_AddScore",
-                         RpcTarget.MasterClient,
-                         shooter,
-                         damage);
-            }
 
             if (!piercing)
             {
@@ -221,7 +219,14 @@ public class Bullet : MonoBehaviourPun
             Destroy(pierceTrailParticles.gameObject, pierceTrailParticles.main.duration);
         }
 
-        Destroy(gameObject);
+        hasHit = true;
+        RemoveBullet();
+    }
+
+    void RemoveBullet()
+    {
+        if (!networkShot) Destroy(gameObject);
+        else if (PhotonNetwork.InRoom && photonView.IsMine) PhotonNetwork.Destroy(gameObject);
     }
 
     void DelayedDestroy()
@@ -229,6 +234,6 @@ public class Bullet : MonoBehaviourPun
         normalTrailParticles.gameObject.SetActive(false);
         if (bounce)   bounceTrailParticles.gameObject.SetActive(false);
         if (piercing) pierceTrailParticles.gameObject.SetActive(false);
-        Destroy(gameObject, hitSound.length);
+        Invoke(nameof(RemoveBullet), hitSound != null ? hitSound.length : 0f);
     }
 }

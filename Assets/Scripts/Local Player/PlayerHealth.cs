@@ -90,10 +90,22 @@ public class PlayerHealth : MonoBehaviourPun
         }
     }
 
-    /// <summary>
-    /// 扣血：单人模式下始终生效；多人模式下仅本地玩家实例生效
-    /// </summary>
+    // The target owner applies invulnerability and caps the score at remaining health.
     [PunRPC]
+    public void ReceiveProjectileHit(int amount, PhotonMessageInfo info)
+    {
+        if (!PhotonNetwork.InRoom || !photonView.IsMine || !IsAlive() ||
+            info.Sender == null || info.Sender == photonView.Owner || amount <= 0) return;
+
+        int before = currentHealth;
+        TakeDamage(amount);
+        int applied = before - currentHealth;
+        var scores = NetScoreManager.Instance;
+        if (applied > 0 && scores != null)
+            scores.photonView.RPC(nameof(NetScoreManager.RPC_AddScore),
+                RpcTarget.MasterClient, info.Sender.ActorNumber, applied);
+    }
+
     public void TakeDamage(int amount)
     {
         // 如果是在多人房间，且又不是本地玩家，就跳过
@@ -161,8 +173,11 @@ public class PlayerHealth : MonoBehaviourPun
         if (playerShooting != null) playerShooting.enabled = false;
 
         anim?.SetTrigger("Die");
-        playerAudio.clip = deathClip;
-        playerAudio.Play();
+        if (playerAudio != null && deathClip != null)
+        {
+            playerAudio.clip = deathClip;
+            playerAudio.Play();
+        }
 
         var col = GetComponent<Collider>();
         if (col != null) col.enabled = false;

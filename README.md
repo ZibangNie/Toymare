@@ -23,7 +23,7 @@ git lfs fsck
 3. In a fresh editor session, open `Assets/Scenes/Game.unity` and press **Play**. Outside a Photon room, the game spawns a solo player and enables the enemy waves, pickups and score display.
 4. Click inside the Game view. Move around, aim with the mouse and clear the first wave to trigger the next one.
 
-To try the menu, open `Assets/Scenes/MainMenu.unity` and choose **single player**. The menu starts a Photon connection even before you pick a mode. Opening the game scene directly skips that connection step.
+For the full startup sequence, open `Assets/Scenes/Entrance.unity` and press **Play**. After the title fades out, choose **single player**. Photon connects only when you enter the multiplayer lobby.
 
 ## Controls
 
@@ -39,11 +39,11 @@ To try the menu, open `Assets/Scenes/MainMenu.unity` and choose **single player*
 Multiplayer uses Photon PUN. You need an internet connection and two clients. To test on one computer, use the editor for one player and a standalone build for the other.
 
 1. In Unity, select `Assets/Photon/PhotonUnityNetworking/Resources/PhotonServerSettings.asset`. Configure a Photon Realtime App ID you control. Both clients must use the same app, version and region. Keep your local settings out of commits.
-2. For a standalone build, check **File → Build Settings**. The [enabled scenes](https://github.com/ZibangNie/Toymare/blob/main/ProjectSettings/EditorBuildSettings.asset) are `Entrance`, `MainMenu`, `LobbyScene` and `Game`. If the intro stalls, disable `Entrance` locally so the build starts at `MainMenu`. Keep the remaining scenes in order.
+2. For a standalone build, check **File → Build Settings**. The [enabled scenes](https://github.com/ZibangNie/Toymare/blob/main/ProjectSettings/EditorBuildSettings.asset) are `Entrance`, `MainMenu`, `LobbyScene` and `Game`. Keep these scenes enabled in that order.
 3. Launch the build and press **Play** in `MainMenu.unity` in the editor. Choose **multiplayer** on both clients.
 4. Enter a different nickname on each client and the same room number. Select **Join/Create Room** on each. The host starts the match when the second player joins.
 
-The timer uses a shared room start time. Compare the countdown and scoreboard on both screens. The current multiplayer code can produce inconsistent hit damage and may leave a client in the game when the timer expires. Use a fresh session for a repeat test.
+The timer uses a shared room start time. Compare the countdown and scoreboard on both screens. The target player’s client confirms damage before points are awarded. A hit during invulnerability earns no points. When the timer reaches zero, each client displays the final scores for five seconds, leaves the room and returns to the menu.
 
 ## Code guide
 
@@ -60,10 +60,10 @@ The timer uses a shared room start time. Compare the countdown and scoreboard on
 
 Close Unity and run `git lfs pull` followed by `git lfs fsck` from the repository root. Resolve any reported download or integrity errors before reopening the project. The [LFS rules](https://github.com/ZibangNie/Toymare/blob/main/.gitattributes) cover PNG, PSD, FBX and WAV files.
 
-**Why does the intro stay on screen?**
+**Can I test a second match?**
 
-Open `MainMenu.unity` directly. If the Console reports a missing script, check the intro component in `Entrance.unity`. Its script file is named `EntranceFadeInOut.cs`, while the component class is named `FadeInOut`.
+After both players return to the menu, choose multiplayer again and join the same room. The scoreboard should start at zero and the match clock should reset to ten minutes. Use the same code revision on both clients because the projectile data and hit messages must match.
 
 **Why is Join/Create Room disabled?**
 
-The button requires a nickname, a room number and a ready Photon lobby. Check the Console for connection errors. If the lobby is already connected and the button stays disabled, restart Play mode and open `LobbyScene.unity` directly. This avoids loading the connection components in both the menu and the lobby.
+The button requires a nickname, a room number and a ready Photon lobby. Check the Console for connection errors. If the connection was interrupted, return to the menu and choose **multiplayer** again. Check that both clients use your Photon app and region.

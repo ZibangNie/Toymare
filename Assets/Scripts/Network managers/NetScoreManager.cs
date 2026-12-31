@@ -17,18 +17,20 @@ public class NetScoreManager : MonoBehaviourPun
 
     void Awake()
     {
-        if (Instance == null)
-        {
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
-        }
+        // The score table belongs to this Game scene only.
+        if (Instance == null) Instance = this;
         else Destroy(gameObject);
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
     }
 
     [PunRPC]
     public void RPC_AddScore(int actorNumber, int delta)
     {
-        if (!PhotonNetwork.IsMasterClient) return;
+        if (!PhotonNetwork.IsMasterClient || delta <= 0) return;
 
         if (!scores.ContainsKey(actorNumber))
             scores[actorNumber] = 0;

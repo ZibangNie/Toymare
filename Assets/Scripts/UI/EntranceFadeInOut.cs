@@ -3,13 +3,13 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
-public class FadeInOut : MonoBehaviour
+public class EntranceFadeInOut : MonoBehaviour
 {
     public Image blackOverlayImage;  // 黑色遮罩图层（应铺满全屏）
     public Image logoImage;          // logo 图片（始终不透明）
     public float fadeDuration = 2f;  // 渐变时间
     public float displayTime = 2f;   // logo 停留时间
-    public string nextSceneName = "MainScene"; // 要跳转的场景名
+    public string nextSceneName = "MainMenu"; // 要跳转的场景名
 
     void Start()
     {

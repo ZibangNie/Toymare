@@ -1,14 +1,28 @@
-using UnityEngine;
 using Photon.Pun;
+using Photon.Realtime;
+using UnityEngine;
 
 public class PhotonInit : MonoBehaviour
 {
-    void Awake()
+    // Both the menu and lobby contain a bootstrap. Keep it scene-local.
+    // PUN owns the connection across scene changes.
+    void Start()
     {
-        // —— 网络层：在任何 LoadLevel 之前开启自动场景同步
+        if (gameObject.scene.name != "LobbyScene") return;
+
         PhotonNetwork.AutomaticallySyncScene = true;
-        // （可选）立即连接 Photon
-        PhotonNetwork.ConnectUsingSettings();
-        DontDestroyOnLoad(gameObject);
+        switch (PhotonNetwork.NetworkClientState)
+        {
+            case ClientState.PeerCreated:
+            case ClientState.Disconnected:
+                if (!PhotonNetwork.ConnectUsingSettings())
+                    Debug.LogError("Photon connection could not start. Check PhotonServerSettings.");
+                break;
+            case ClientState.ConnectedToMasterServer:
+                PhotonNetwork.JoinLobby();
+                break;
+            // A connection in progress will call PhotonRoomService.OnConnectedToMaster.
+            // If already in the lobby, the UI reads IsReady immediately.
+        }
     }
 }

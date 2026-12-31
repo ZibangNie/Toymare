@@ -1,6 +1,7 @@
 // MatchTimer.cs
 using ExitGames.Client.Photon;
 using Photon.Pun;
+using Photon.Realtime;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
@@ -15,6 +16,8 @@ public class MatchTimer : MonoBehaviourPunCallbacks
     private double startTime;
     private double duration;
     private bool   running = false;
+    private bool finishing;
+    private bool returning;
 
     void Start()
     {
@@ -43,6 +46,7 @@ public class MatchTimer : MonoBehaviourPunCallbacks
 
     void SetupTimer(double st, double dur)
     {
+        if (finishing) return;
         startTime = st;
         duration  = dur;
         running   = true;
@@ -74,17 +78,35 @@ public class MatchTimer : MonoBehaviourPunCallbacks
 
     void OnMatchEnd()
     {
+        finishing = true;
+        // All clients use the same server clock. Each must leave its own room.
+        Invoke(nameof(LeaveMatch), endDelay);
         Debug.Log("[MatchTimer] 比赛结束，显示最终排行榜");
         var sb = FindObjectOfType<ScoreboardUI>();
         if (sb != null) sb.ForceShow();
-
-        if (PhotonNetwork.IsMasterClient)
-            Invoke(nameof(ReturnToLobby), endDelay);
     }
 
-    void ReturnToLobby()
+    void LeaveMatch()
     {
-        PhotonNetwork.LeaveRoom();
+        if (!PhotonNetwork.InRoom) ReturnToMenu();
+        else if (!PhotonNetwork.LeaveRoom(false)) PhotonNetwork.Disconnect();
+    }
+
+    public override void OnLeftRoom()
+    {
+        if (finishing || running) ReturnToMenu();
+    }
+
+    public override void OnDisconnected(DisconnectCause cause)
+    {
+        if (finishing || running) ReturnToMenu();
+    }
+
+    private void ReturnToMenu()
+    {
+        if (returning) return;
+        returning = true;
+        CancelInvoke(nameof(LeaveMatch));
         SceneManager.LoadScene("MainMenu");
     }
 

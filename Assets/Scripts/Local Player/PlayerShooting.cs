@@ -138,19 +138,10 @@ public class PlayerShooting : MonoBehaviourPun
             if (PhotonNetwork.InRoom && photonView.IsMine)
             {
                 // 多人模式网络实例化
-                GameObject b = PhotonNetwork.Instantiate(
-                    bulletPrefab.name,
-                    bulletSpawnAnchor.position,
-                    rot
-                );
-                var bs = b.GetComponent<Bullet>();
-                if (bs != null)
-                {
-                    bs.damage      = multiplayerBulletDamage;
-                    bs.bounce      = bounce;
-                    bs.piercing    = pierce;
-                    bs.bulletColor = bulletColor;
-                }
+                // PUN serializes primitive values. Send the same shot settings to every copy.
+                PhotonNetwork.Instantiate(bulletPrefab.name, bulletSpawnAnchor.position, rot, 0,
+                    new object[] { multiplayerBulletDamage, bounce, pierce,
+                                   bulletColor.r, bulletColor.g, bulletColor.b, bulletColor.a });
             }
             else
             {
